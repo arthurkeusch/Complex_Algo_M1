@@ -1,13 +1,13 @@
 import random
 import networkx as nx
-import matplotlib.pyplot as plt
+
 
 def generate_random_connected_graph(
-    n_nodes: int,
-    edge_probability: float = 0.3,
-    weighted: bool = False,
-    weight_range=(1, 100),
-    seed=None
+        n_nodes: int,
+        edge_probability: float = 0.3,
+        weighted: bool = False,
+        weight_range=(1, 100),
+        seed=None
 ):
     """
     Generate a random connected undirected graph.
