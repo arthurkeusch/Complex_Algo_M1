@@ -21,6 +21,8 @@ def tsp_nearest_neighbor(distance, start=0):
     n = len(distance)
     visited = [False] * n
     visited[start] = True
+
+    tour = [start]
     current = start
     total_length = 0
 
@@ -31,12 +33,16 @@ def tsp_nearest_neighbor(distance, start=0):
             if not visited[j] and distance[current][j] < min_dist:
                 min_dist = distance[current][j]
                 next_city = j
+
         visited[next_city] = True
+        tour.append(next_city)
         total_length += min_dist
         current = next_city
 
     total_length += distance[current][start]
-    return None, total_length
+    tour.append(start)
+
+    return tour, total_length
 
 
 def tsp_bruteforce(distance):
@@ -47,14 +53,19 @@ def tsp_bruteforce(distance):
     for perm in itertools.permutations(range(1, n)):
         cost = 0
         prev = 0
+        tour = [0]
+
         for city in perm:
             cost += distance[prev][city]
             prev = city
+            tour.append(city)
+
         cost += distance[prev][0]
+        tour.append(0)
 
         if cost < best_cost:
             best_cost = cost
-            best_tour = (0,) + perm + (0,)
+            best_tour = tour
 
     return best_tour, best_cost
 
@@ -62,45 +73,71 @@ def tsp_bruteforce(distance):
 def tsp_held_karp(distance):
     n = len(distance)
     dp = {}
+    parent = {}
 
     for i in range(1, n):
-        dp[(1 << i, i)] = distance[0][i]
+        mask = 1 << i
+        dp[(mask, i)] = distance[0][i]
+        parent[(mask, i)] = 0
 
     for size in range(2, n):
         for subset in itertools.combinations(range(1, n), size):
             mask = 0
             for i in subset:
                 mask |= 1 << i
+
             for i in subset:
                 prev_mask = mask ^ (1 << i)
-                best = math.inf
+                best_cost = math.inf
+                best_prev = None
+
                 for j in subset:
                     if j != i:
                         cost = dp[(prev_mask, j)] + distance[j][i]
-                        if cost < best:
-                            best = cost
-                dp[(mask, i)] = best
+                        if cost < best_cost:
+                            best_cost = cost
+                            best_prev = j
+
+                dp[(mask, i)] = best_cost
+                parent[(mask, i)] = best_prev
 
     full_mask = 0
     for i in range(1, n):
         full_mask |= 1 << i
 
     best_cost = math.inf
+    last_city = None
     for i in range(1, n):
         cost = dp[(full_mask, i)] + distance[i][0]
         if cost < best_cost:
             best_cost = cost
+            last_city = i
 
-    return None, best_cost
+    tour = [0]
+    mask = full_mask
+    city = last_city
+
+    while city != 0:
+        tour.append(city)
+        prev = parent[(mask, city)]
+        mask ^= 1 << city
+        city = prev
+
+    tour.append(0)
+    tour.reverse()
+
+    return tour, best_cost
 
 
 if __name__ == "__main__":
     sizes = range(5, 21)
 
     times_nn = []
+    times_bf = []
     times_hk = []
 
     lengths_nn = []
+    lengths_bf = []
     lengths_hk = []
 
     bf_x = []
@@ -131,11 +168,11 @@ if __name__ == "__main__":
             bf_times_y.append(t3 - t2)
             bf_lengths_y.append(d_bf)
 
-            bf_time_str = f"{bf_times_y[-1]:.6f}s"
-            bf_len_str = f"{d_bf:.0f}"
+            times_bf.append(t3 - t2)
+            lengths_bf.append(d_bf)
         else:
-            bf_time_str = "SKIPPED"
-            bf_len_str = "N/A"
+            times_bf.append(None)
+            lengths_bf.append(None)
 
         t4 = time.perf_counter()
         _, d_hk = tsp_held_karp(distance)
@@ -146,7 +183,7 @@ if __name__ == "__main__":
         print(
             f"{n} villes | "
             f"NN: {times_nn[-1]:.6f}s (L={d_nn:.0f}) | "
-            f"BF: {bf_time_str} (L={bf_len_str}) | "
+            f"BF: {'SKIPPED' if n > 12 else f'{times_bf[-1]:.6f}s'} | "
             f"HK: {times_hk[-1]:.6f}s (L={d_hk:.0f})"
         )
 
